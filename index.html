@@ -49,6 +49,8 @@
 
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:1.1rem}
     .card{background:var(--card-bg);border-radius:12px;padding:1.1rem 1.2rem;box-shadow:var(--shadow);border-top:4px solid var(--primary)}
+    .card.info{border-top-color:var(--info)}.card.warn{border-top-color:var(--warn)}
+    .card.success{border-top-color:var(--good)}.card.bad-top{border-top-color:var(--bad)}
     .card h3{font-size:1rem;color:var(--primary);margin-bottom:.5rem}
     .formula{background:#f6f8fa;padding:.55rem .7rem;border-radius:7px;font-family:'Courier New',monospace;font-size:.78rem;color:var(--text-light);margin-bottom:.7rem;border-left:3px solid var(--primary-light);overflow-x:auto}
     .res{display:flex;align-items:baseline;gap:.5rem;margin:.3rem 0}
@@ -141,11 +143,13 @@
                 <div class="ig"><label>Magnesium (mg/dL)</label><input type="number" id="u_mg" step="0.1" placeholder="10"></div>
                 <div class="ig"><label>Uric acid (mg/dL)</label><input type="number" id="u_ua" step="0.1" placeholder="40"></div>
                 <div class="ig"><label>Osmolality, measured (mOsm/kg)</label><input type="number" id="u_osm" step="1" placeholder="500"></div>
+                <div class="ig"><label>Urine pH</label><input type="number" id="u_ph" step="0.1" placeholder="5.5"></div>
             </div>
 
             <div class="actions">
                 <button class="btn ghost" onclick="loadExample()">Load example</button>
                 <button class="btn ghost" onclick="clearAll()">Clear all</button>
+                <button class="btn" onclick="exportReport()">🖨 Export / print case summary</button>
             </div>
             <p class="mini">Calculations update live as you type. Any module with sufficient inputs will compute independently — missing values never block unrelated calculations.</p>
         </div>
@@ -159,6 +163,7 @@
         <button class="tab-btn" onclick="showTab(event,'calcium')">Calcium &amp; Bone</button>
         <button class="tab-btn" onclick="showTab(event,'mgpo4')">Mg &amp; Phosphate</button>
         <button class="tab-btn" onclick="showTab(event,'tubulo')">Tubulopathy</button>
+        <button class="tab-btn" onclick="showTab(event,'planner')">💉 Treatment Planner</button>
     </div>
 
     <!-- DASHBOARD -->
@@ -265,6 +270,14 @@
             <div class="ref"><h4>Interpretation</h4><ul>
                 <li>During acidosis: &gt;150 robust NH₄⁺ excretion; &lt;100 suggests RTA.</li></ul></div>
         </div>
+        <div class="card bad-top"><h3>RTA Type Classifier</h3>
+            <div class="formula">Inputs: serum K, HCO₃, anion gap, UAG, urine pH</div>
+            <div id="r_rta"></div>
+            <div class="ref"><h4>Pattern reference</h4><ul>
+                <li><b>Type 1 (distal):</b> low K, urine pH &gt;5.5, positive UAG, severe acidosis, nephrocalcinosis.</li>
+                <li><b>Type 2 (proximal):</b> low K, Fanconi features, urine pH can fall &lt;5.5 once HCO₃ low; bicarbonaturia.</li>
+                <li><b>Type 4 (hypoaldo):</b> <b>high</b> K, urine pH &lt;5.5, positive UAG, mild acidosis.</li></ul></div>
+        </div>
     </div></div>
 
     <!-- CALCIUM -->
@@ -342,6 +355,55 @@
         </div>
     </div></div>
 
+    <!-- TREATMENT PLANNER -->
+    <div id="planner" class="tab"><div class="grid">
+        <div class="card"><h3>Hyponatremia Correction Planner</h3>
+            <div class="formula">Vol = ΔNa_target / ΔNa_per_L (Adrogué–Madias) · rate = Vol / hours</div>
+            <div class="sub-input">
+                <div class="ig"><label>Target rise (mEq/L / period)</label><input type="number" id="pl_rise" step="0.5" value="6" oninput="compute()"></div>
+                <div class="ig"><label>Over (hours)</label><input type="number" id="pl_hours" step="1" value="24" oninput="compute()"></div>
+            </div>
+            <div class="ig" style="margin-bottom:.6rem"><label>Infusate</label>
+                <select id="pl_inf" onchange="compute()">
+                    <option value="513,0" selected>3% NaCl (Na 513)</option>
+                    <option value="154,0">0.9% NaCl (Na 154)</option>
+                    <option value="130,4">Ringer's lactate (Na 130, K 4)</option>
+                </select></div>
+            <div id="r_plna"></div>
+            <div class="ref"><h4>Safety</h4><ul>
+                <li>Do not exceed <b>8 mEq/L / 24 h</b> (6 in high ODS risk: alcoholism, malnutrition, hypokalemia, liver disease).</li>
+                <li>Severe symptoms (seizure/coma): 100–150 mL 3% NaCl bolus, repeat to raise Na ~4–6 mEq/L acutely, then stop.</li></ul></div>
+        </div>
+        <div class="card warn"><h3>Hypernatremia Correction Planner</h3>
+            <div class="formula">Deficit = TBW·(Na/140 − 1) · D5W rate = (deficit + ongoing losses)/hours</div>
+            <div class="sub-input">
+                <div class="ig"><label>Correct over (hours)</label><input type="number" id="pl_hhours" step="1" value="48" oninput="compute()"></div>
+                <div class="ig"><label>Ongoing/insensible losses (L)</label><input type="number" id="pl_loss" step="0.1" value="1" oninput="compute()"></div>
+            </div>
+            <div id="r_plhna"></div>
+            <div class="ref"><h4>Safety</h4><ul>
+                <li>Lower Na by ≤ <b>10–12 mEq/L / 24 h</b> (chronic) to avoid cerebral edema.</li>
+                <li>Free-water deficit replaces pure water; add maintenance/ongoing losses separately.</li></ul></div>
+        </div>
+        <div class="card info"><h3>Potassium Deficit Estimate</h3>
+            <div class="formula">≈ (4.0 − K) × 200–400 mEq (nonlinear &lt; 3.0)</div>
+            <div id="r_plk"></div>
+            <div class="ref"><h4>Caveats</h4><ul>
+                <li>Whole-body estimate only — wide confidence interval; recheck K frequently.</li>
+                <li>Acidosis/insulin shift K intracellularly; deficit is larger than serum suggests once corrected.</li>
+                <li>Correct hypomagnesemia concurrently or K will not stay repleted.</li></ul></div>
+        </div>
+        <div class="card success"><h3>Sodium Deficit (to target)</h3>
+            <div class="formula">Na deficit = TBW × (target Na − serum Na)</div>
+            <div class="sub-input">
+                <div class="ig"><label>Target Na (mEq/L)</label><input type="number" id="pl_target" step="1" value="130" oninput="compute()"></div>
+            </div>
+            <div id="r_plnadef"></div>
+            <div class="ref"><h4>Note</h4><ul>
+                <li>Total mEq of Na to reach target; pair with the rate-safety planner — the limit is the <b>rate of rise</b>, not the total.</li></ul></div>
+        </div>
+    </div></div>
+
 </div>
 
 <footer>
@@ -373,6 +435,9 @@ function eGFR(){
     return e;
 }
 
+/* export registries (populated each compute) */
+let REG=[], OVR=[];
+
 /* render a result line; if value not finite, show what's needed */
 function out(boxId,label,value,unit,decimals,interpFn,need){
     const box=$(boxId); if(!box) return null;
@@ -380,18 +445,20 @@ function out(boxId,label,value,unit,decimals,interpFn,need){
     const {text,cls} = interpFn(value);
     box.innerHTML=`<div class="res"><span class="v" style="color:var(--${clsColor(cls)})">${value.toFixed(decimals)}</span><span class="u">${unit}</span></div>`
         + (text?`<div class="interp ${cls}">${text}</div>`:'');
+    REG.push({label,disp:value.toFixed(decimals)+(unit?' '+unit:''),text:text||'',cls});
     return {value,cls,label};
 }
 const clsColor = c => ({good:'good',warn:'warn',bad:'bad',info:'info'}[c]||'primary');
 
 /* ---------- main compute ---------- */
 function compute(){
+    REG=[];   // reset export registry
     // pull serum
     const pNa=g('p_na'),pK=g('p_k'),pCl=g('p_cl'),pHco3=g('p_hco3'),pBun=g('p_bun'),pCr=g('p_cr'),
           pGlu=g('p_glu'),pCa=g('p_ca'),pAlb=g('p_alb'),pPo4=g('p_po4'),pMg=g('p_mg'),pUa=g('p_ua'),
           pOsm=g('p_osm'),pH=g('p_ph'),pCo2=g('p_pco2');
     const uNa=g('u_na'),uK=g('u_k'),uCl=g('u_cl'),uCr=g('u_cr'),uBun=g('u_bun'),uGlu=g('u_glu'),
-          uCa=g('u_ca'),uPo4=g('u_po4'),uMg=g('u_mg'),uUa=g('u_ua'),uOsm=g('u_osm');
+          uCa=g('u_ca'),uPo4=g('u_po4'),uMg=g('u_mg'),uUa=g('u_ua'),uOsm=g('u_osm'),uPh=g('u_ph');
     const eg=eGFR(), T=tbw();
     const flags=[];   // dashboard chips
 
@@ -510,6 +577,39 @@ function compute(){
             return {text:'&lt;100 during acidosis → low NH₄⁺ → RTA.',cls:'bad'};
         },'U_Osm, U_Na, U_K, U_Urea, U_Glu');
 
+    // RTA Type Classifier
+    (function(){
+        const box=$('r_rta'); if(!box) return;
+        const uag = has(uNa,uK,uCl)? uNa+uK-uCl:NaN;
+        const acidosis = isFinite(pHco3)&&pHco3<22 && isFinite(ag)&&ag<12;
+        if(!acidosis){ box.innerHTML='<div class="need">RTA: enter serum HCO₃, Na, Cl (needs a normal-anion-gap acidosis: HCO₃ &lt; 22, AG &lt; 12).</div>'; return; }
+        let type, why=[], cls='bad';
+        if(isFinite(pK)&&pK>5.0){
+            type='Type 4 (hyperkalemic / hypoaldosterone) RTA';
+            why.push(`hyperkalemia (K ${pK})`);
+            if(isFinite(uPh)) why.push(uPh<5.5?`acid urine pH ${uPh} (typical)`:`urine pH ${uPh}`);
+            if(isFinite(uag)&&uag>0) why.push(`positive UAG ${uag.toFixed(0)} (low NH₄⁺)`);
+            cls='warn';
+        } else if(isFinite(pK)&&pK<3.5){
+            if(isFinite(uPh)&&uPh>5.5){
+                type='Type 1 (distal) RTA';
+                why.push(`hypokalemia (K ${pK})`,`inappropriately alkaline urine pH ${uPh} (&gt;5.5)`);
+                if(isFinite(uag)&&uag>0) why.push(`positive UAG ${uag.toFixed(0)}`);
+            } else {
+                type='Type 1 vs Type 2 (proximal) RTA — hypokalemic NAGMA';
+                why.push(`hypokalemia (K ${pK})`);
+                if(isFinite(uPh)) why.push(`urine pH ${uPh} (&lt;5.5 favours Type 2 / appropriate acidification)`);
+                why.push('check FE_HCO₃ &gt;15% and Fanconi features (glycosuria, FE_PO4↑) for Type 2');
+            }
+        } else {
+            type='Normal-anion-gap acidosis — classify by serum K';
+            why.push('enter serum K (low → Type 1/2; high → Type 4) and urine pH');
+            cls='info';
+        }
+        box.innerHTML=`<div class="res"><span class="v" style="color:var(--${clsColor(cls)});font-size:1.1rem">${type}</span></div><div class="interp ${cls}">${why.join('; ')}.</div>`;
+        REG.push({label:'RTA classifier',disp:type,text:why.join('; '),cls});
+    })();
+
     /* CALCIUM */
     out('r_corrca','Corrected Ca',
         (has(pCa,pAlb)? pCa+0.8*(4-pAlb):NaN),'mg/dL',2,v=>{
@@ -575,6 +675,59 @@ function compute(){
         box.innerHTML=`<div class="interp ${gitelman?'info':'warn'}">${lines.join('<br>')}<br><b>${gitelman?'Pattern leans Gitelman-like.':'Pattern leans Bartter-like / indeterminate.'}</b></div>`;
     })();
 
+    /* ---------- TREATMENT PLANNER ---------- */
+    // Hyponatremia correction
+    (function(){
+        const box=$('r_plna'); if(!box) return;
+        const rise=g('pl_rise'), hours=g('pl_hours'), inf=$('pl_inf').value.split(',').map(Number);
+        if(!has(pNa)||!isFinite(T)){ box.innerHTML='<div class="need">Enter serum Na + weight (and sex/age) to plan correction.</div>'; return; }
+        const dPerL=(inf[0]+inf[1]-pNa)/(T+1);
+        if(dPerL<=0){ box.innerHTML=`<div class="interp warn">Selected infusate (Na ${inf[0]}) would not raise serum Na ${pNa.toFixed(0)} — choose a more hypertonic fluid.</div>`; return; }
+        const vol=rise/dPerL, rate=vol*1000/hours;
+        const safe=rise/ (hours/24) <= 8;
+        box.innerHTML=`<div class="interp ${safe?'good':'bad'}">
+            Each litre raises Na <b>${dPerL.toFixed(2)} mEq/L</b> (TBW ${T.toFixed(1)} L).<br>
+            To raise Na <b>${rise} mEq/L over ${hours} h</b>: give <b>${vol.toFixed(2)} L</b> ≈ <b>${rate.toFixed(0)} mL/h</b>.<br>
+            ${safe?'Within the ≤8 mEq/L/24 h safety limit.':'⚠️ Exceeds 8 mEq/L/24 h — risk of osmotic demyelination; slow down.'}</div>`;
+        REG.push({label:'Hyponatremia plan',disp:`${vol.toFixed(2)} L (${rate.toFixed(0)} mL/h)`,text:`raise Na ${rise} over ${hours} h`,cls:safe?'good':'bad'});
+    })();
+    // Hypernatremia correction
+    (function(){
+        const box=$('r_plhna'); if(!box) return;
+        const hours=g('pl_hhours'), loss=g('pl_loss')||0;
+        if(!has(pNa)||!isFinite(T)){ box.innerHTML='<div class="need">Enter serum Na + weight to plan correction.</div>'; return; }
+        const deficit=T*(pNa/140-1);
+        if(deficit<=0){ box.innerHTML='<div class="interp good">No free-water deficit (Na ≤ 140).</div>'; return; }
+        const total=deficit+(isFinite(loss)?loss:0), rate=total*1000/hours, dropRate=(pNa-140)/(hours/24);
+        const safe=dropRate<=12;
+        box.innerHTML=`<div class="interp ${safe?'good':'bad'}">
+            Free-water deficit <b>${deficit.toFixed(2)} L</b> + ongoing ${loss} L = <b>${total.toFixed(2)} L</b>.<br>
+            Over ${hours} h ≈ <b>${rate.toFixed(0)} mL/h</b> of electrolyte-free water (D5W).<br>
+            Projected fall ≈ <b>${dropRate.toFixed(1)} mEq/L/24 h</b>. ${safe?'Within ≤10–12 limit.':'⚠️ Too fast — risk of cerebral edema.'}</div>`;
+        REG.push({label:'Hypernatremia plan',disp:`${total.toFixed(2)} L (${rate.toFixed(0)} mL/h)`,text:`fall ${dropRate.toFixed(1)} mEq/L/24h`,cls:safe?'good':'bad'});
+    })();
+    // Potassium deficit
+    (function(){
+        const box=$('r_plk'); if(!box) return;
+        if(!has(pK)){ box.innerHTML='<div class="need">Enter serum K.</div>'; return; }
+        if(pK>=3.5){ box.innerHTML=`<div class="interp good">K ${pK} mEq/L — no significant deficit by estimate.</div>`; return; }
+        const lo=(4.0-pK)*200, hi=(4.0-pK)*400, severe=pK<3.0;
+        box.innerHTML=`<div class="interp ${severe?'bad':'warn'}">
+            Estimated total body K deficit ≈ <b>${lo.toFixed(0)}–${hi.toFixed(0)} mEq</b>.<br>
+            ${severe?'⚠️ K &lt; 3.0 — deficit is disproportionately larger; consider IV repletion + cardiac monitoring.':'Oral/IV repletion; recheck K.'}<br>
+            Replete magnesium concurrently.</div>`;
+        REG.push({label:'K deficit estimate',disp:`${lo.toFixed(0)}–${hi.toFixed(0)} mEq`,text:'whole-body estimate',cls:severe?'bad':'warn'});
+    })();
+    // Sodium deficit to target
+    (function(){
+        const box=$('r_plnadef'); if(!box) return;
+        const tgt=g('pl_target');
+        if(!has(pNa,tgt)||!isFinite(T)){ box.innerHTML='<div class="need">Enter serum Na, target, weight.</div>'; return; }
+        const def=T*(tgt-pNa);
+        box.innerHTML=`<div class="interp info">Na deficit to reach ${tgt} mEq/L ≈ <b>${def.toFixed(0)} mEq</b> (TBW ${T.toFixed(1)} L).<br>The rate-of-rise limit, not the total, governs safety.</div>`;
+        REG.push({label:'Na deficit to target',disp:`${def.toFixed(0)} mEq`,text:`target ${tgt}`,cls:'info'});
+    })();
+
     /* ---------- CONFLICT RESOLUTION MATRIX ---------- */
     const ovr=[];
     const feNa = FE(uNa,pNa,pCr,uCr), feCl = FE(uCl,pCl,pCr,uCr), feUrea = FE(uBun,pBun,pCr,uCr);
@@ -616,6 +769,7 @@ function compute(){
                          : `Add urine Na, K, Cl to compute the Urine Anion Gap.`]);
     }
 
+    OVR=ovr;
     const ob=$('overrides');
     ob.innerHTML = ovr.length
         ? ovr.map(o=>`<div class="override ${o[0]}"><h4>${o[1]}</h4><p>${o[2]}</p><p class="rec">→ ${o[3]}</p></div>`).join('')
@@ -660,6 +814,38 @@ function loadExample(){
         u_na:55,u_k:40,u_cl:18,u_cr:90,u_bun:300,u_glu:0,u_ca:1.2,u_po4:60,u_mg:9,u_ua:50,u_osm:520};
     for(const k in ex) if($(k)) $(k).value=ex[k];
     $('sex').value='F'; $('dx_diuretic').checked=false; compute();
+}
+
+/* ---------- printable case summary ---------- */
+function exportReport(){
+    compute();
+    const lblColor={good:'#0d8a5f',warn:'#b7791f',bad:'#c0392b',info:'#0a6fb5'};
+    const demo=[['Weight',g('wt'),'kg'],['Age',g('age'),'yr'],['Sex',$('sex').value||'—','']]
+        .map(d=>`${d[0]}: ${isFinite(d[1])?d[1]:d[1]} ${d[2]}`).join(' · ');
+    const ovrHtml = OVR.length
+        ? OVR.map(o=>`<div class="ov ${o[0]}"><b>${o[1]}</b><br>${o[2]}<br><i>→ ${o[3]}</i></div>`).join('')
+        : '<p style="color:#0d8a5f">No conflict-matrix overrides triggered.</p>';
+    const rows = REG.map(r=>`<tr><td>${r.label}</td><td class="num" style="color:${lblColor[r.cls]||'#222'}"><b>${r.disp}</b></td><td>${r.text.replace(/<[^>]+>/g,'')}</td></tr>`).join('');
+    const w=window.open('','_blank');
+    w.document.write(`<!DOCTYPE html><html><head><title>Endo-Panini Case Summary</title><style>
+        body{font-family:'Segoe UI',sans-serif;color:#222;max-width:820px;margin:1.5rem auto;padding:0 1rem;line-height:1.5}
+        h1{font-size:1.3rem;color:#1a5f7a}h2{font-size:1rem;color:#1a5f7a;margin:1.1rem 0 .4rem;border-bottom:1px solid #ddd;padding-bottom:.2rem}
+        table{width:100%;border-collapse:collapse;font-size:.85rem}td{padding:.3rem .5rem;border-bottom:1px solid #eee}.num{text-align:right;font-family:monospace}
+        .ov{border-left:5px solid #c0392b;background:#fbe7e4;padding:.5rem .7rem;margin:.4rem 0;font-size:.85rem;border-radius:0 6px 6px 0}
+        .ov.warn{border-color:#b7791f;background:#fdf3dc}.ov.info{border-color:#0a6fb5;background:#e6f2fb}
+        .meta{font-size:.8rem;color:#666}.disc{font-size:.72rem;color:#888;margin-top:1.2rem;border-top:1px solid #ddd;padding-top:.5rem}
+        @media print{.noprint{display:none}}
+        button{padding:.5rem 1rem;border:none;background:#1a5f7a;color:#fff;border-radius:6px;cursor:pointer}
+        </style></head><body>
+        <h1>Endo-Panini · Electrolyte &amp; Tubular Case Summary</h1>
+        <p class="meta">${demo} · Generated ${new Date().toLocaleString()}</p>
+        <button class="noprint" onclick="window.print()">🖨 Print / Save as PDF</button>
+        <h2>Clinical Overrides (Conflict Resolution Matrix)</h2>${ovrHtml}
+        <h2>Computed Indices &amp; Interpretations</h2>
+        ${REG.length?`<table>${rows}</table>`:'<p>No values entered.</p>'}
+        <p class="disc">For educational &amp; clinical decision-support only. Not a substitute for professional medical judgment. Verify against the full clinical picture.</p>
+        </body></html>`);
+    w.document.close();
 }
 
 document.addEventListener('input',compute);

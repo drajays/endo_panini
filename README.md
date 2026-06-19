@@ -44,6 +44,25 @@ unrelated calculations.**
 - eGFR (CKD-EPI 2021, race-free)
 - Bartter vs Gitelman snapshot, nephron segment map
 
+## Phase 2 — treatment planners, RTA classifier, export
+
+### Treatment Planner tab
+- **Hyponatremia correction** — Adrogué–Madias-driven litre/rate to hit a target rise,
+  with a ≤ 8 mEq/L/24 h ODS safety check (selectable 3% / NS / LR).
+- **Hypernatremia correction** — free-water deficit + ongoing losses → D5W rate, with a
+  ≤ 10–12 mEq/L/24 h fall check.
+- **Potassium deficit estimate** — whole-body deficit range with Mg/shift caveats.
+- **Sodium deficit to target** — total mEq to a chosen target Na.
+
+### RTA Type Classifier
+Combines serum K, HCO₃, anion gap, urine anion gap, and urine pH to call
+Type 1 (distal) / Type 2 (proximal) / Type 4 (hyperkalemic) RTA, or prompt for the
+missing discriminator. Requires a normal-anion-gap acidosis to engage.
+
+### Printable case summary
+**Export / print** opens a clean, PDF-ready report of demographics, every computed
+index with its interpretation, and all triggered conflict-matrix overrides.
+
 ### Conflict Resolution Matrix (automated overrides)
 Background logic that flags physiological paradoxes and elevates the correct derived
 parameter to the top of the dashboard:
