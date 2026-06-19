@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Endo-Panini · Electrolyte & Renal Tubular Engine</title>
+<style>
+    :root{
+        --primary:#1a5f7a;--primary-light:#2c8da8;--secondary:#c84b31;--accent:#f9d423;
+        --bg:#eef3f7;--card-bg:#fff;--text:#222b2e;--text-light:#6b7780;--border:#dde6ec;
+        --good:#0d8a5f;--good-bg:#e3f6ee;--warn:#b7791f;--warn-bg:#fdf3dc;
+        --bad:#c0392b;--bad-bg:#fbe7e4;--info:#0a6fb5;--info-bg:#e6f2fb;
+        --shadow:0 2px 10px rgba(0,0,0,.06);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+    header{background:linear-gradient(135deg,var(--primary),var(--primary-light));color:#fff;padding:1.4rem 1rem;text-align:center;box-shadow:var(--shadow)}
+    header h1{font-size:1.5rem;letter-spacing:.3px}
+    header p{opacity:.92;font-size:.85rem;max-width:760px;margin:.35rem auto 0}
+    .container{max-width:1240px;margin:0 auto;padding:1.2rem}
+
+    /* Global lab panel */
+    .panel{background:var(--card-bg);border-radius:12px;box-shadow:var(--shadow);margin-bottom:1.2rem;overflow:hidden}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.1rem;cursor:pointer;background:linear-gradient(90deg,#f7fafc,#fff)}
+    .panel-head h2{font-size:1rem;color:var(--primary);display:flex;gap:.5rem;align-items:center}
+    .panel-body{padding:0 1.1rem 1.1rem}
+    .group-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-light);margin:1rem 0 .55rem;border-bottom:1px solid var(--border);padding-bottom:.3rem}
+    .input-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.7rem}
+    .ig label{display:block;font-size:.72rem;font-weight:600;margin-bottom:.25rem;color:var(--text-light)}
+    .ig input,.ig select{width:100%;padding:.5rem .55rem;border:1.5px solid var(--border);border-radius:7px;font-size:.95rem;font-family:inherit}
+    .ig input:focus,.ig select:focus{outline:none;border-color:var(--primary-light);background:#fafdff}
+    .toggle-row{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center;margin-top:.4rem}
+    .toggle{display:flex;align-items:center;gap:.4rem;font-size:.85rem;font-weight:600;color:var(--text)}
+    .toggle input{width:auto}
+    .actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+    .btn{padding:.6rem 1.1rem;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:.9rem;background:var(--primary);color:#fff}
+    .btn:hover{background:var(--primary-light)}
+    .btn.ghost{background:#eef2f5;color:var(--text)}
+    .btn.ghost:hover{background:#e1e8ed}
+
+    /* Tabs */
+    .tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1.1rem;background:var(--card-bg);padding:.55rem;border-radius:12px;box-shadow:var(--shadow);position:sticky;top:0;z-index:50}
+    .tab-btn{padding:.5rem 1rem;border:none;background:var(--bg);color:var(--text);border-radius:8px;cursor:pointer;font-weight:600;font-size:.82rem;white-space:nowrap}
+    .tab-btn:hover{background:#e1e8ed}
+    .tab-btn.active{background:var(--primary);color:#fff}
+    .tab{display:none;animation:fade .25s ease}
+    .tab.active{display:block}
+    @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:1.1rem}
+    .card{background:var(--card-bg);border-radius:12px;padding:1.1rem 1.2rem;box-shadow:var(--shadow);border-top:4px solid var(--primary)}
+    .card h3{font-size:1rem;color:var(--primary);margin-bottom:.5rem}
+    .formula{background:#f6f8fa;padding:.55rem .7rem;border-radius:7px;font-family:'Courier New',monospace;font-size:.78rem;color:var(--text-light);margin-bottom:.7rem;border-left:3px solid var(--primary-light);overflow-x:auto}
+    .res{display:flex;align-items:baseline;gap:.5rem;margin:.3rem 0}
+    .res .v{font-size:1.9rem;font-weight:700;font-family:'Courier New',monospace}
+    .res .u{font-size:.82rem;color:var(--text-light)}
+    .interp{margin-top:.5rem;padding:.6rem .7rem;border-radius:8px;font-size:.84rem}
+    .interp.good{background:var(--good-bg);color:var(--good);border:1px solid #b6e6d2}
+    .interp.warn{background:var(--warn-bg);color:var(--warn);border:1px solid #f3e0a8}
+    .interp.bad{background:var(--bad-bg);color:var(--bad);border:1px solid #f3c4bd}
+    .interp.info{background:var(--info-bg);color:var(--info);border:1px solid #bcdcf4}
+    .need{font-size:.8rem;color:var(--text-light);font-style:italic;padding:.5rem 0}
+    .ref{background:#fffaf0;border-left:4px solid var(--accent);padding:.6rem .8rem;border-radius:0 8px 8px 0;margin-top:.7rem;font-size:.8rem;color:#7a5b15}
+    .ref ul{margin-left:1.1rem}.ref li{margin-bottom:.2rem}
+    .ref h4{font-size:.8rem;margin-bottom:.35rem;color:#8a5b00}
+    .sub-input{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:.6rem}
+    .sub-input .ig label{font-size:.7rem}
+    .badge{display:inline-block;padding:.12rem .5rem;border-radius:20px;font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+    .b-serum{background:#e3f2fd;color:#1565c0}.b-urine{background:#fce4ec;color:#c2185b}
+
+    /* Override banner */
+    #overrides{margin-bottom:1.1rem}
+    .override{background:linear-gradient(90deg,#fff4f0,#fff);border:2px solid var(--bad);border-left-width:6px;border-radius:10px;padding:.9rem 1.1rem;margin-bottom:.7rem;box-shadow:var(--shadow)}
+    .override.warn{border-color:var(--warn);background:linear-gradient(90deg,#fdf6e3,#fff)}
+    .override.info{border-color:var(--info);background:linear-gradient(90deg,#eef6fc,#fff)}
+    .override h4{font-size:.95rem;margin-bottom:.3rem}
+    .override p{font-size:.85rem;margin-bottom:.25rem}
+    .override .rec{font-weight:600}
+    .dash-empty{text-align:center;color:var(--text-light);padding:2rem}
+    .mini{font-size:.74rem;color:var(--text-light);margin-top:.4rem;font-style:italic}
+    .map p{font-size:.82rem;margin-bottom:.4rem}
+    footer{text-align:center;padding:1.6rem;color:var(--text-light);font-size:.8rem;border-top:1px solid var(--border);margin-top:1.5rem}
+    @media(max-width:600px){.tabs{overflow-x:auto;flex-wrap:nowrap}.sub-input{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+    <h1>Endo-Panini · Electrolyte &amp; Renal Tubular Engine</h1>
+    <p>A deterministic "glassbox" clinical engine. Enter the patient's labs once — the engine routes them through every relevant formula, flags abnormalities across all electrolyte axes, and intercepts misleading values with a Conflict Resolution Matrix.</p>
+</header>
+
+<div class="container">
+
+    <!-- GLOBAL ENTRY -->
+    <div class="panel">
+        <div class="panel-head" onclick="togglePanel(this)">
+            <h2>🧪 Global Patient &amp; Laboratory Values</h2>
+            <span id="panelToggle">▾</span>
+        </div>
+        <div class="panel-body" id="panelBody">
+            <div class="group-title">Demographics</div>
+            <div class="input-grid">
+                <div class="ig"><label>Weight (kg)</label><input type="number" id="wt" step="0.1" placeholder="70"></div>
+                <div class="ig"><label>Age (yr)</label><input type="number" id="age" step="1" placeholder="50"></div>
+                <div class="ig"><label>Sex</label><select id="sex"><option value="">—</option><option value="M">Male</option><option value="F">Female</option></select></div>
+            </div>
+            <div class="toggle-row">
+                <label class="toggle"><input type="checkbox" id="dx_diuretic"> On loop/thiazide diuretic</label>
+                <label class="toggle"><input type="checkbox" id="dx_hypovol"> Clinically hypovolemic</label>
+            </div>
+
+            <div class="group-title">Serum / Blood <span class="badge b-serum">serum</span></div>
+            <div class="input-grid">
+                <div class="ig"><label>Sodium (mEq/L)</label><input type="number" id="p_na" step="0.1" placeholder="140"></div>
+                <div class="ig"><label>Potassium (mEq/L)</label><input type="number" id="p_k" step="0.1" placeholder="4.0"></div>
+                <div class="ig"><label>Chloride (mEq/L)</label><input type="number" id="p_cl" step="0.1" placeholder="102"></div>
+                <div class="ig"><label>Bicarbonate (mEq/L)</label><input type="number" id="p_hco3" step="0.1" placeholder="24"></div>
+                <div class="ig"><label>BUN (mg/dL)</label><input type="number" id="p_bun" step="0.1" placeholder="14"></div>
+                <div class="ig"><label>Creatinine (mg/dL)</label><input type="number" id="p_cr" step="0.01" placeholder="1.0"></div>
+                <div class="ig"><label>Glucose (mg/dL)</label><input type="number" id="p_glu" step="1" placeholder="90"></div>
+                <div class="ig"><label>Calcium (mg/dL)</label><input type="number" id="p_ca" step="0.1" placeholder="9.5"></div>
+                <div class="ig"><label>Albumin (g/dL)</label><input type="number" id="p_alb" step="0.1" placeholder="4.0"></div>
+                <div class="ig"><label>Phosphate (mg/dL)</label><input type="number" id="p_po4" step="0.1" placeholder="3.5"></div>
+                <div class="ig"><label>Magnesium (mg/dL)</label><input type="number" id="p_mg" step="0.01" placeholder="2.0"></div>
+                <div class="ig"><label>Uric acid (mg/dL)</label><input type="number" id="p_ua" step="0.1" placeholder="5.0"></div>
+                <div class="ig"><label>Osmolality, measured (mOsm/kg)</label><input type="number" id="p_osm" step="1" placeholder="290"></div>
+                <div class="ig"><label>Arterial pH</label><input type="number" id="p_ph" step="0.01" placeholder="7.40"></div>
+                <div class="ig"><label>pCO₂ (mmHg)</label><input type="number" id="p_pco2" step="0.1" placeholder="40"></div>
+            </div>
+
+            <div class="group-title">Urine <span class="badge b-urine">urine (spot)</span></div>
+            <div class="input-grid">
+                <div class="ig"><label>Sodium (mEq/L)</label><input type="number" id="u_na" step="0.1" placeholder="40"></div>
+                <div class="ig"><label>Potassium (mEq/L)</label><input type="number" id="u_k" step="0.1" placeholder="30"></div>
+                <div class="ig"><label>Chloride (mEq/L)</label><input type="number" id="u_cl" step="0.1" placeholder="40"></div>
+                <div class="ig"><label>Creatinine (mg/dL)</label><input type="number" id="u_cr" step="0.1" placeholder="100"></div>
+                <div class="ig"><label>Urea (mg/dL)</label><input type="number" id="u_bun" step="1" placeholder="400"></div>
+                <div class="ig"><label>Glucose (mg/dL)</label><input type="number" id="u_glu" step="1" placeholder="0"></div>
+                <div class="ig"><label>Calcium (mg/dL)</label><input type="number" id="u_ca" step="0.1" placeholder="10"></div>
+                <div class="ig"><label>Phosphate (mg/dL)</label><input type="number" id="u_po4" step="0.1" placeholder="50"></div>
+                <div class="ig"><label>Magnesium (mg/dL)</label><input type="number" id="u_mg" step="0.1" placeholder="10"></div>
+                <div class="ig"><label>Uric acid (mg/dL)</label><input type="number" id="u_ua" step="0.1" placeholder="40"></div>
+                <div class="ig"><label>Osmolality, measured (mOsm/kg)</label><input type="number" id="u_osm" step="1" placeholder="500"></div>
+            </div>
+
+            <div class="actions">
+                <button class="btn ghost" onclick="loadExample()">Load example</button>
+                <button class="btn ghost" onclick="clearAll()">Clear all</button>
+            </div>
+            <p class="mini">Calculations update live as you type. Any module with sufficient inputs will compute independently — missing values never block unrelated calculations.</p>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab(event,'dashboard')">📊 Dashboard</button>
+        <button class="tab-btn" onclick="showTab(event,'sodium')">Sodium &amp; Water</button>
+        <button class="tab-btn" onclick="showTab(event,'potassium')">Potassium &amp; Acid-Base</button>
+        <button class="tab-btn" onclick="showTab(event,'calcium')">Calcium &amp; Bone</button>
+        <button class="tab-btn" onclick="showTab(event,'mgpo4')">Mg &amp; Phosphate</button>
+        <button class="tab-btn" onclick="showTab(event,'tubulo')">Tubulopathy</button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard" class="tab active">
+        <div id="overrides"></div>
+        <div class="grid" id="dashGrid"></div>
+    </div>
+
+    <!-- SODIUM -->
+    <div id="sodium" class="tab"><div class="grid">
+        <div class="card"><h3>Corrected Sodium (hyperglycemia)</h3>
+            <div class="formula">Na_corr = Na + f × (Glu − 100)/100</div>
+            <div id="r_corrna"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Factor <b>1.6</b> (Katz); engine uses <b>2.4</b> (Hillier) when glucose &gt; 400 mg/dL.</li>
+                <li>If corrected Na is normal → treat the hyperglycemia, not the sodium.</li></ul></div>
+        </div>
+        <div class="card info"><h3>Serum Osmolality &amp; Osmolar Gap</h3>
+            <div class="formula">Calc Osm = 2·Na + BUN/2.8 + Glu/18</div>
+            <div id="r_osm"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Gap &gt; 10 → unmeasured osmoles (toxic alcohols, mannitol, ketones).</li>
+                <li>Effective osm (tonicity) = 2·Na + Glu/18.</li></ul></div>
+        </div>
+        <div class="card"><h3>Adrogué–Madias (Δ Na per 1 L fluid)</h3>
+            <div class="formula">ΔNa = (Na_inf + K_inf − Na_serum) / (TBW + 1)</div>
+            <div class="ig" style="margin-bottom:.6rem"><label>Infusate</label>
+                <select id="infusate" onchange="compute()">
+                    <option value="0,0">D5W (Na 0)</option>
+                    <option value="77,0">0.45% NaCl (Na 77)</option>
+                    <option value="77,20">0.45% NaCl + 20 KCl (Na 77, K 20)</option>
+                    <option value="130,4">Ringer's lactate (Na 130, K 4)</option>
+                    <option value="154,0" selected>0.9% NaCl (Na 154)</option>
+                    <option value="513,0">3% NaCl (Na 513)</option>
+                </select></div>
+            <div id="r_am"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Limit correction to <b>6–8 mEq/L per 24 h</b> (chronic) to prevent osmotic demyelination.</li>
+                <li>Result = predicted Na change per litre; retained free-water losses are not modelled.</li></ul></div>
+        </div>
+        <div class="card warn"><h3>Free Water Deficit (hypernatremia)</h3>
+            <div class="formula">Deficit (L) = TBW × (Na/140 − 1)</div>
+            <div id="r_fwd"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Volume of electrolyte-free water to restore Na to 140.</li>
+                <li>Replace ≤ half in first 24 h; lower Na ≤ 10 mEq/L/day if chronic.</li></ul></div>
+        </div>
+        <div class="card"><h3>FE<sub>Na</sub> &amp; FE<sub>Urea</sub></h3>
+            <div class="formula">FE_X = (U_X·P_Cr)/(P_X·U_Cr) × 100</div>
+            <div id="r_fena"></div>
+            <div id="r_feurea"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>FE<sub>Na</sub> &lt;1% prerenal · &gt;2% ATN/salt-wasting.</li>
+                <li>FE<sub>Urea</sub> &lt;35% prerenal (valid on diuretics) · &gt;50% ATN.</li></ul></div>
+        </div>
+        <div class="card info"><h3>FE<sub>Uric Acid</sub> (SIADH vs RSW)</h3>
+            <div id="r_feua"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>&gt;11% in hyponatremia: SIADH normalises after volume correction; Renal Salt Wasting stays &gt;11%.</li></ul></div>
+        </div>
+    </div></div>
+
+    <!-- POTASSIUM & ACID-BASE -->
+    <div id="potassium" class="tab"><div class="grid">
+        <div class="card warn"><h3>Transtubular K Gradient (TTKG)</h3>
+            <div class="formula">TTKG = [U_K ÷ (U_Osm/P_Osm)] / P_K</div>
+            <div id="r_ttkg"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Prerequisite: U<sub>Osm</sub> &gt; P<sub>Osm</sub> and U<sub>Na</sub> &gt; 25.</li>
+                <li>Hyperkalemia: TTKG &lt;5 → aldosterone deficiency/resistance.</li>
+                <li>Hypokalemia: TTKG &gt;4 → renal K wasting.</li></ul></div>
+        </div>
+        <div class="card"><h3>FE<sub>K</sub> &amp; Urine K/Cr</h3>
+            <div id="r_fek"></div>
+            <div id="r_ukcr"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>FE<sub>K</sub> &gt;6–10% in hypokalemia → renal wasting.</li>
+                <li>U<sub>K</sub>/U<sub>Cr</sub> &gt;13 mEq/g → renal loss; &lt;13 → GI/shift.</li></ul></div>
+        </div>
+        <div class="card"><h3>Anion Gap (± albumin correction)</h3>
+            <div class="formula">AG = Na − Cl − HCO₃ · corr = AG + 2.5·(4 − Alb)</div>
+            <div id="r_ag"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Normal 8–12. Each 1 g/dL albumin drop hides ~2.5 of gap.</li></ul></div>
+        </div>
+        <div class="card info"><h3>Delta Ratio &amp; Winter's Formula</h3>
+            <div class="formula">Δ/Δ = (AG − 12)/(24 − HCO₃) · Winter: pCO₂ = 1.5·HCO₃ + 8 ± 2</div>
+            <div id="r_delta"></div>
+            <div id="r_winter"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Δ/Δ &lt;0.4 NAGMA · 1–2 pure HAGMA · &gt;2 superimposed met. alkalosis.</li>
+                <li>Measured pCO₂ above Winter's → added respiratory acidosis; below → respiratory alkalosis.</li></ul></div>
+        </div>
+        <div class="card"><h3>Urine Anion Gap (NAGMA)</h3>
+            <div class="formula">UAG = U_Na + U_K − U_Cl</div>
+            <div id="r_uag"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Negative (−20 to −50): kidney excreting NH₄⁺ → GI loss (diarrhea).</li>
+                <li>Positive: impaired acidification → Distal (Type 1) / Type 4 RTA.</li></ul></div>
+        </div>
+        <div class="card info"><h3>Urine Osmolar Gap (NH₄⁺ surrogate)</h3>
+            <div class="formula">UOG = U_Osm − [2·(U_Na+U_K) + U_BUN/2.8 + U_Glu/18]</div>
+            <div id="r_uog"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>During acidosis: &gt;150 robust NH₄⁺ excretion; &lt;100 suggests RTA.</li></ul></div>
+        </div>
+    </div></div>
+
+    <!-- CALCIUM -->
+    <div id="calcium" class="tab"><div class="grid">
+        <div class="card"><h3>Corrected Calcium (hypoalbuminemia)</h3>
+            <div class="formula">Ca_corr = Ca + 0.8 × (4.0 − Albumin)</div>
+            <div id="r_corrca"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Prevents over-treating spurious hypocalcemia from low albumin.</li>
+                <li>Ionized Ca is definitive when available.</li></ul></div>
+        </div>
+        <div class="card warn"><h3>Calcium/Creatinine Clearance Ratio (CCCR)</h3>
+            <div class="formula">CCCR = (U_Ca·P_Cr)/(P_Ca·U_Cr)</div>
+            <div id="r_cccr"></div>
+            <div class="ref"><h4>Interpretation (in hypercalcemia)</h4><ul>
+                <li><b>&lt;0.01</b>: Familial Hypocalciuric Hypercalcemia — do NOT operate.</li>
+                <li><b>&gt;0.02</b>: Primary hyperparathyroidism.</li></ul></div>
+        </div>
+        <div class="card"><h3>FE<sub>Ca</sub> &amp; Urine Ca/Cr</h3>
+            <div id="r_feca"></div>
+            <div id="r_ucacr"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>U<sub>Ca</sub>/U<sub>Cr</sub> &lt;0.02 hypocalciuria (Gitelman/thiazide); &gt;0.20 hypercalciuria (Bartter/loop).</li></ul></div>
+        </div>
+    </div></div>
+
+    <!-- MG & PHOSPHATE -->
+    <div id="mgpo4" class="tab"><div class="grid">
+        <div class="card"><h3>FE<sub>Mg</sub></h3>
+            <div class="formula">FE_Mg = (U_Mg·P_Cr)/(0.7·P_Mg·U_Cr) × 100</div>
+            <div id="r_femg"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>0.7 factor: only ~70% of plasma Mg is ultrafiltrable.</li>
+                <li>&gt;2% in hypomagnesemia → renal Mg wasting (Gitelman, nephrotoxins, PPIs).</li></ul></div>
+        </div>
+        <div class="card"><h3>FE<sub>PO4</sub> &amp; TRP</h3>
+            <div class="formula">TRP = 1 − (U_PO4·P_Cr)/(P_PO4·U_Cr)</div>
+            <div id="r_fepo4"></div>
+            <div id="r_trp"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>FE<sub>PO4</sub> normal 5–20%; elevated → proximal (Fanconi) wasting.</li>
+                <li>Normal TRP 0.80–0.97.</li></ul></div>
+        </div>
+        <div class="card success"><h3>TmP/GFR (Walton–Bijvoet)</h3>
+            <div class="formula">TRP ≤ 0.86: TmP/GFR = P_PO4 × TRP<br>TRP &gt; 0.86: P_PO4 × (0.3·TRP)/(1 − 0.8·TRP)</div>
+            <div id="r_tmp"></div>
+            <div class="ref"><h4>Interpretation (GFR-independent)</h4><ul>
+                <li>Adult normal ≈ 2.5–4.2 mg/dL. Low → FGF23 excess (TIO, XLH), Fanconi.</li></ul></div>
+        </div>
+    </div></div>
+
+    <!-- TUBULOPATHY -->
+    <div id="tubulo" class="tab"><div class="grid">
+        <div class="card warn"><h3>FE<sub>Cl</sub> (chloride-responsive alkalosis)</h3>
+            <div id="r_fecl"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>&lt;1% true volume depletion (chloride-responsive); &gt;2% renal Cl wasting (Bartter/Gitelman/diuretic).</li></ul></div>
+        </div>
+        <div class="card info"><h3>eGFR (CKD-EPI 2021)</h3>
+            <div id="r_egfr"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Race-free creatinine equation. Used by the engine to adjust FE<sub>Na</sub> thresholds in advanced CKD.</li></ul></div>
+        </div>
+        <div class="card"><h3>Bartter vs Gitelman snapshot</h3>
+            <div id="r_bg"></div>
+            <div class="ref"><h4>Pattern</h4><ul>
+                <li><b>Gitelman</b> (DCT/thiazide-like): hypocalciuria + hypomagnesemia.</li>
+                <li><b>Bartter</b> (TAL/loop-like): hypercalciuria, Mg often normal.</li></ul></div>
+        </div>
+        <div class="card info map"><h3>Nephron Segment Map</h3>
+            <p><b>Proximal tubule:</b> FE<sub>Na</sub>, FE<sub>Urea</sub>, FE<sub>PO4</sub>, TRP, TmP/GFR, FE<sub>UA</sub>, glucose, amino acids (Fanconi).</p>
+            <p><b>Thick ascending limb:</b> FE<sub>Na</sub>, FE<sub>Cl</sub>, FE<sub>K</sub>, FE<sub>Mg</sub>, hypercalciuria (Bartter).</p>
+            <p><b>Distal convoluted tubule:</b> FE<sub>Cl</sub>, FE<sub>Mg</sub>, hypocalciuria (Gitelman).</p>
+            <p><b>Collecting duct:</b> TTKG, UAG, UOG, acid &amp; K secretion (Type 1/4 RTA).</p>
+        </div>
+    </div></div>
+
+</div>
+
+<footer>
+    Endo-Panini · Phase 1 · For educational &amp; clinical decision-support only. Not a substitute for professional medical judgment. Always confirm with the full clinical picture.
+</footer>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+function g(id){const e=$(id); if(!e) return NaN; const v=parseFloat(e.value); return e.value.trim()===''?NaN:v;}
+const has = (...vals) => vals.every(v=>isFinite(v));
+const nz  = (...vals) => vals.every(v=>isFinite(v)&&v!==0);
+function FE(uX,pX,pCr,uCr,factor=1){ if(!nz(pX,uCr)||!has(uX,pCr)) return NaN; return (uX*pCr)/(factor*pX*uCr)*100; }
+
+function tbw(){
+    const w=g('wt'); if(!isFinite(w)) return NaN;
+    const sex=$('sex').value, age=g('age');
+    let f = sex==='F' ? 0.5 : 0.6;          // default male if unspecified
+    if(isFinite(age) && age>=65) f -= 0.1;  // elderly adjustment
+    return w*f;
+}
+function eGFR(){
+    const scr=g('p_cr'), age=g('age'), sex=$('sex').value;
+    if(!isFinite(scr)||scr<=0||!isFinite(age)||!sex) return NaN;
+    const k = sex==='F'?0.7:0.9, a = sex==='F'?-0.241:-0.302;
+    const r = scr/k;
+    let e = 142*Math.pow(Math.min(r,1),a)*Math.pow(Math.max(r,1),-1.200)*Math.pow(0.9938,age);
+    if(sex==='F') e*=1.012;
+    return e;
+}
+
+/* render a result line; if value not finite, show what's needed */
+function out(boxId,label,value,unit,decimals,interpFn,need){
+    const box=$(boxId); if(!box) return null;
+    if(!isFinite(value)){ box.innerHTML=`<div class="need">${label}: enter ${need}.</div>`; return null; }
+    const {text,cls} = interpFn(value);
+    box.innerHTML=`<div class="res"><span class="v" style="color:var(--${clsColor(cls)})">${value.toFixed(decimals)}</span><span class="u">${unit}</span></div>`
+        + (text?`<div class="interp ${cls}">${text}</div>`:'');
+    return {value,cls,label};
+}
+const clsColor = c => ({good:'good',warn:'warn',bad:'bad',info:'info'}[c]||'primary');
+
+/* ---------- main compute ---------- */
+function compute(){
+    // pull serum
+    const pNa=g('p_na'),pK=g('p_k'),pCl=g('p_cl'),pHco3=g('p_hco3'),pBun=g('p_bun'),pCr=g('p_cr'),
+          pGlu=g('p_glu'),pCa=g('p_ca'),pAlb=g('p_alb'),pPo4=g('p_po4'),pMg=g('p_mg'),pUa=g('p_ua'),
+          pOsm=g('p_osm'),pH=g('p_ph'),pCo2=g('p_pco2');
+    const uNa=g('u_na'),uK=g('u_k'),uCl=g('u_cl'),uCr=g('u_cr'),uBun=g('u_bun'),uGlu=g('u_glu'),
+          uCa=g('u_ca'),uPo4=g('u_po4'),uMg=g('u_mg'),uUa=g('u_ua'),uOsm=g('u_osm');
+    const eg=eGFR(), T=tbw();
+    const flags=[];   // dashboard chips
+
+    /* SODIUM AXIS */
+    // Corrected Na
+    flags.push(out('r_corrna','Corrected Na',
+        (has(pNa,pGlu)? pNa + (pGlu>400?2.4:1.6)*((pGlu-100)/100) : NaN),
+        'mEq/L',1,v=>{
+            const c=(v>=135&&v<=145)?'good':(v<135?'bad':'warn');
+            return {text:`Glucose-corrected sodium. ${v<135?'True hyponatremia persists after correction.':v>145?'Corrected value is high.':'Normal once glucose accounted for — treat the glucose.'}`,cls:c};
+        },'Na and glucose'));
+
+    // Osm + gap
+    const calcOsm = has(pNa,pBun,pGlu)? 2*pNa + pBun/2.8 + pGlu/18 : NaN;
+    flags.push(out('r_osm','Osmolar gap',
+        (has(calcOsm,pOsm)? pOsm-calcOsm : (isFinite(calcOsm)?NaN:NaN)),
+        'mOsm/kg gap',1,v=>{
+            const c=(Math.abs(v)<=10)?'good':'bad';
+            return {text:`Calculated osm ${calcOsm.toFixed(0)} mOsm/kg. Gap ${v>10?'> 10 → unmeasured osmoles (toxic alcohol, mannitol, ketones).':'normal.'}`,cls:c};
+        }, 'measured osm, Na, BUN, glucose'));
+    if(isFinite(calcOsm)&&!isFinite(pOsm)){
+        $('r_osm').innerHTML=`<div class="res"><span class="v" style="color:var(--primary)">${calcOsm.toFixed(0)}</span><span class="u">mOsm/kg (calculated)</span></div><div class="mini">Enter measured osmolality for the osmolar gap.</div>`;
+    }
+
+    // Adrogué–Madias
+    const inf=$('infusate').value.split(',').map(Number);
+    out('r_am','Adrogué–Madias',
+        (has(pNa)&&isFinite(T)? (inf[0]+inf[1]-pNa)/(T+1):NaN),
+        'mEq/L per 1 L',2,v=>{
+            const c = Math.abs(v)>5?'warn':'info';
+            return {text:`Predicted serum Na change per litre (TBW ${T.toFixed(1)} L). ${v>0?'Raises':'Lowers'} Na. Keep total daily change ≤ 6–8 mEq/L.`,cls:c};
+        },'serum Na + weight');
+
+    // Free water deficit
+    out('r_fwd','Free water deficit',
+        (has(pNa)&&isFinite(T)&&pNa>0? T*(pNa/140-1):NaN),
+        'L',2,v=>{
+            const c = v>0?'warn':'good';
+            return {text:v>0?`Electrolyte-free water needed to bring Na to 140 (TBW ${T.toFixed(1)} L). Replace ≤½ in first 24 h.`:'No free-water deficit (Na ≤ 140).',cls:c};
+        },'serum Na + weight');
+
+    // FE Na / Urea / UA
+    let feNaThresholdNote='';
+    flags.push(out('r_fena','FE Na', FE(uNa,pNa,pCr,uCr),'%',2,v=>{
+        const ckd = isFinite(eg)&&eg<30 || (isFinite(pCr)&&pCr>2.5);
+        if(ckd) return {text:`FE<sub>Na</sub> ${v.toFixed(2)}%. Advanced CKD: the &lt;1% prerenal threshold does not apply (nephron adaptation raises baseline FE).`,cls:'info'};
+        if(v<1) return {text:'&lt;1% → prerenal (appropriate Na conservation).',cls:'good'};
+        if(v<2) return {text:'1–2% → indeterminate; consider diuretics/early injury.',cls:'warn'};
+        return {text:'&gt;2% → intrinsic tubular injury (ATN) or salt-wasting.',cls:'bad'};
+    },'U_Na, P_Na, P_Cr, U_Cr'));
+    flags.push(out('r_feurea','FE Urea', FE(uBun,pBun,pCr,uCr),'%',1,v=>{
+        if(v<35) return {text:'&lt;35% → prerenal (valid even on diuretics).',cls:'good'};
+        if(v<50) return {text:'35–50% → indeterminate.',cls:'warn'};
+        return {text:'&gt;50% → intrinsic tubular injury (ATN).',cls:'bad'};
+    },'U_Urea, P_BUN, P_Cr, U_Cr'));
+    flags.push(out('r_feua','FE Uric Acid', FE(uUa,pUa,pCr,uCr),'%',1,v=>{
+        if(v<10) return {text:'&lt;10% normal uric-acid handling.',cls:'good'};
+        return {text:'&gt;11% in hyponatremia: SIADH normalises after volume repletion; Renal Salt Wasting stays elevated.',cls:'warn'};
+    },'U_UA, P_UA, P_Cr, U_Cr'));
+
+    /* POTASSIUM & ACID-BASE */
+    let ttkg=NaN;
+    if(nz(pOsm,pK)&&has(uK,uOsm)&&uOsm>pOsm) ttkg=(uK/(uOsm/pOsm))/pK;
+    flags.push(out('r_ttkg','TTKG', ttkg,'',2,v=>{
+        return {text:`Prerequisites: U<sub>Osm</sub> &gt; P<sub>Osm</sub> (met). In hypokalemia &gt;4 = renal wasting; in hyperkalemia &lt;5 = aldosterone deficiency/resistance.`,cls:v>4?'warn':'good'};
+    },'U_K, P_K, U_Osm > P_Osm'));
+    if(has(uOsm,pOsm)&&uOsm<=pOsm&&nz(pK)&&has(uK)){
+        $('r_ttkg').innerHTML='<div class="need">TTKG invalid: urine osmolality must exceed plasma osmolality.</div>';
+    }
+    out('r_fek','FE K', FE(uK,pK,pCr,uCr),'%',2,v=>{
+        if(v<6) return {text:'&lt;6% appropriate conservation (extrarenal loss).',cls:'good'};
+        if(v<=10) return {text:'6–10% borderline renal wasting.',cls:'warn'};
+        return {text:'&gt;10% inappropriate renal K wasting.',cls:'bad'};
+    },'U_K, P_K, P_Cr, U_Cr');
+    out('r_ukcr','Urine K/Cr',
+        (nz(uCr)&&has(uK)? uK/(uCr*0.01):NaN),'mEq/g',1,v=>{
+            return v<13?{text:'&lt;13 mEq/g → GI loss or intracellular shift.',cls:'good'}:{text:'&gt;13 mEq/g → renal K wasting.',cls:'bad'};
+        },'U_K, U_Cr');
+
+    // Anion gap
+    const ag = has(pNa,pCl,pHco3)? pNa-pCl-pHco3 : NaN;
+    const agCorr = has(ag,pAlb)? ag+2.5*(4-pAlb):NaN;
+    out('r_ag','Anion gap', ag,'mEq/L',1,v=>{
+        const txt = isFinite(agCorr)? `Albumin-corrected AG ${agCorr.toFixed(1)} mEq/L. ` : '';
+        const high = (isFinite(agCorr)?agCorr:v)>12;
+        return {text:txt+(high?'High anion gap acidosis.':'Normal anion gap.'),cls:high?'bad':'good'};
+    },'Na, Cl, HCO₃');
+
+    // Delta ratio + Winter
+    out('r_delta','Delta ratio',
+        (has(ag,pHco3)&&(24-pHco3)!==0? (ag-12)/(24-pHco3):NaN),'',2,v=>{
+            let t; if(v<0.4)t='&lt;0.4 → concurrent NAGMA.';else if(v<1)t='0.4–1 → mixed HAGMA + NAGMA.';else if(v<=2)t='1–2 → pure HAGMA.';else t='&gt;2 → superimposed metabolic alkalosis / pre-existing high HCO₃.';
+            return {text:t,cls:(v>=1&&v<=2)?'good':'warn'};
+        },'AG inputs + HCO₃');
+    out('r_winter','Winter expected pCO₂',
+        (has(pHco3)? 1.5*pHco3+8 : NaN),'mmHg ±2',1,v=>{
+            if(!isFinite(pCo2)) return {text:`Expected pCO₂ ${(v-2).toFixed(0)}–${(v+2).toFixed(0)} mmHg. Enter measured pCO₂ to detect mixed disorder.`,cls:'info'};
+            if(pCo2>v+2) return {text:`Measured pCO₂ ${pCo2} &gt; expected → added respiratory acidosis.`,cls:'bad'};
+            if(pCo2<v-2) return {text:`Measured pCO₂ ${pCo2} &lt; expected → added respiratory alkalosis.`,cls:'bad'};
+            return {text:`Measured pCO₂ ${pCo2} within expected → appropriate respiratory compensation.`,cls:'good'};
+        },'HCO₃');
+
+    // UAG
+    out('r_uag','Urine anion gap',
+        (has(uNa,uK,uCl)? uNa+uK-uCl:NaN),'mEq/L',1,v=>{
+            return v<0?{text:'Negative → kidney excreting NH₄⁺; acidosis likely GI (diarrhea).',cls:'good'}
+                      :{text:'Positive → impaired urinary acidification; Distal (Type 1) / Type 4 RTA.',cls:'bad'};
+        },'U_Na, U_K, U_Cl');
+
+    // UOG
+    const uCalcOsm = has(uNa,uK,uBun,uGlu)? 2*(uNa+uK)+uBun/2.8+uGlu/18:NaN;
+    out('r_uog','Urine osmolar gap',
+        (has(uOsm,uCalcOsm)? uOsm-uCalcOsm:NaN),'mOsm/kg',0,v=>{
+            if(v>150) return {text:'&gt;150 → robust NH₄⁺ excretion (appropriate response).',cls:'good'};
+            if(v>=100) return {text:'100–150 → acceptable; clinical context.',cls:'warn'};
+            return {text:'&lt;100 during acidosis → low NH₄⁺ → RTA.',cls:'bad'};
+        },'U_Osm, U_Na, U_K, U_Urea, U_Glu');
+
+    /* CALCIUM */
+    out('r_corrca','Corrected Ca',
+        (has(pCa,pAlb)? pCa+0.8*(4-pAlb):NaN),'mg/dL',2,v=>{
+            const c=(v>=8.5&&v<=10.5)?'good':(v>10.5?'bad':'warn');
+            return {text:`Albumin-corrected calcium. ${v>10.5?'Hypercalcemia.':v<8.5?'Hypocalcemia.':'Normal.'}`,cls:c};
+        },'Ca + albumin');
+    flags.push(out('r_cccr','CCCR',
+        ((nz(pCa,uCr)&&has(uCa,pCr))? (uCa*pCr)/(pCa*uCr):NaN),'',3,v=>{
+            if(v<0.01) return {text:'&lt;0.01 → Familial Hypocalciuric Hypercalcemia — do NOT operate.',cls:'warn'};
+            if(v>0.02) return {text:'&gt;0.02 → favours primary hyperparathyroidism.',cls:'info'};
+            return {text:'0.01–0.02 indeterminate; correlate clinically.',cls:'warn'};
+        },'U_Ca, P_Ca, P_Cr, U_Cr'));
+    out('r_feca','FE Ca', FE(uCa,pCa,pCr,uCr),'%',2,v=>({text:`Fractional excretion of calcium ${v.toFixed(2)}%.`,cls:'info'}),'U_Ca, P_Ca, P_Cr, U_Cr');
+    out('r_ucacr','Urine Ca/Cr',
+        (nz(uCr)&&has(uCa)? uCa/uCr:NaN),'ratio',3,v=>{
+            if(v<0.02) return {text:'&lt;0.02 hypocalciuria (Gitelman/thiazide).',cls:'good'};
+            if(v<=0.20) return {text:'0.02–0.20 intermediate.',cls:'warn'};
+            return {text:'&gt;0.20 hypercalciuria (Bartter/loop).',cls:'bad'};
+        },'U_Ca, U_Cr');
+
+    /* MG & PHOSPHATE */
+    flags.push(out('r_femg','FE Mg', FE(uMg,pMg,pCr,uCr,0.7),'%',2,v=>{
+        if(v<2) return {text:'&lt;2% appropriate conservation (extrarenal/GI loss).',cls:'good'};
+        if(v<=4) return {text:'2–4% borderline renal Mg wasting.',cls:'warn'};
+        return {text:'&gt;4% renal Mg wasting (Gitelman, nephrotoxins, PPIs).',cls:'bad'};
+    },'U_Mg, P_Mg, P_Cr, U_Cr'));
+    const trp = (nz(pPo4,uCr)&&has(uPo4,pCr))? 1-((uPo4*pCr)/(pPo4*uCr)):NaN;
+    out('r_fepo4','FE PO₄', FE(uPo4,pPo4,pCr,uCr),'%',1,v=>{
+        if(v<=20) return {text:'≤20% normal/near-normal phosphate handling.',cls:'good'};
+        return {text:'&gt;20% proximal phosphate wasting (Fanconi-like).',cls:'bad'};
+    },'U_PO4, P_PO4, P_Cr, U_Cr');
+    out('r_trp','TRP', trp,'fraction',3,v=>{
+        if(v>=0.80&&v<=0.97) return {text:'Normal tubular phosphate reabsorption.',cls:'good'};
+        if(v>0.97) return {text:'Very high reabsorption (hypophosphatemia of non-renal cause).',cls:'warn'};
+        return {text:'Low reabsorption → renal phosphate wasting.',cls:'bad'};
+    },'U_PO4, P_PO4, P_Cr, U_Cr');
+    let tmp=NaN;
+    if(isFinite(trp)&&isFinite(pPo4)){ tmp = trp<=0.86? pPo4*trp : pPo4*((0.3*trp)/(1-0.8*trp)); }
+    flags.push(out('r_tmp','TmP/GFR', tmp,'mg/dL',2,v=>{
+        if(v<2.5) return {text:'Low → renal phosphate wasting (FGF23 excess: TIO/XLH, Fanconi).',cls:'bad'};
+        if(v>4.2) return {text:'High → reduced phosphate clearance (e.g., hypoparathyroidism).',cls:'warn'};
+        return {text:'Normal (≈2.5–4.2 mg/dL), GFR-independent.',cls:'good'};
+    },'U_PO4, P_PO4, P_Cr, U_Cr'));
+
+    /* TUBULOPATHY */
+    flags.push(out('r_fecl','FE Cl', FE(uCl,pCl,pCr,uCr),'%',2,v=>{
+        if(v<1) return {text:'&lt;1% true volume depletion (chloride-responsive alkalosis).',cls:'good'};
+        if(v<2) return {text:'1–2% borderline.',cls:'warn'};
+        return {text:'&gt;2% renal Cl wasting (Bartter/Gitelman/diuretic).',cls:'bad'};
+    },'U_Cl, P_Cl, P_Cr, U_Cr'));
+    out('r_egfr','eGFR', eg,'mL/min/1.73m²',0,v=>{
+        let s; if(v>=90)s='G1 normal';else if(v>=60)s='G2 mildly reduced';else if(v>=45)s='G3a';else if(v>=30)s='G3b';else if(v>=15)s='G4 severe';else s='G5 failure';
+        return {text:`CKD-EPI 2021: ${s}.`,cls:v>=60?'good':v>=30?'warn':'bad'};
+    },'Cr, age, sex');
+    // Bartter vs Gitelman snapshot
+    (function(){
+        const box=$('r_bg'); const ucacr=(nz(uCr)&&has(uCa))?uCa/uCr:NaN; const femg=FE(uMg,pMg,pCr,uCr,0.7);
+        if(!isFinite(ucacr)&&!isFinite(femg)){ box.innerHTML='<div class="need">Bartter/Gitelman: enter urine Ca/Cr and/or FE_Mg inputs.</div>'; return; }
+        let lines=[];
+        if(isFinite(ucacr)) lines.push(`U<sub>Ca</sub>/U<sub>Cr</sub> ${ucacr.toFixed(3)} → ${ucacr<0.02?'hypocalciuria (Gitelman)':ucacr>0.20?'hypercalciuria (Bartter)':'intermediate'}`);
+        if(isFinite(femg)) lines.push(`FE<sub>Mg</sub> ${femg.toFixed(1)}% → ${femg>4?'renal Mg wasting (favours Gitelman)':'not clearly wasting'}`);
+        const gitelman = (isFinite(ucacr)&&ucacr<0.02)||(isFinite(femg)&&femg>4);
+        box.innerHTML=`<div class="interp ${gitelman?'info':'warn'}">${lines.join('<br>')}<br><b>${gitelman?'Pattern leans Gitelman-like.':'Pattern leans Bartter-like / indeterminate.'}</b></div>`;
+    })();
+
+    /* ---------- CONFLICT RESOLUTION MATRIX ---------- */
+    const ovr=[];
+    const feNa = FE(uNa,pNa,pCr,uCr), feCl = FE(uCl,pCl,pCr,uCr), feUrea = FE(uBun,pBun,pCr,uCr);
+    const corrNa = has(pNa,pGlu)? pNa + (pGlu>400?2.4:1.6)*((pGlu-100)/100):NaN;
+    const ckd = (isFinite(eg)&&eg<30) || (isFinite(pCr)&&pCr>2.5);
+
+    // 4. Translocational (glucose) — show first, most actionable
+    if(has(pNa,pGlu)&&pNa<135&&pGlu>250){
+        ovr.push(['bad','⚠️ Translocational (dilutional) hyponatremia',
+            `Hyperglycemia (glucose ${pGlu} mg/dL) is osmotically shifting water and diluting sodium.`,
+            `True systemic Na ≈ <b>${corrNa.toFixed(1)} mEq/L</b>. Treat the glucose — do NOT give hypertonic saline; Na will autocorrect.`]);
+    }
+    // 1. Bicarbonaturia override
+    if(((isFinite(pHco3)&&pHco3>28)||(isFinite(pH)&&pH>7.45)) && isFinite(feNa)&&feNa>1){
+        ovr.push(['warn','⚠️ Metabolic alkalosis — FE_Na falsely elevated',
+            `Bicarbonaturia drags Na into urine for electroneutrality, inflating FE<sub>Na</sub> (${feNa.toFixed(2)}%).`,
+            isFinite(feCl)? `Rely on FE<sub>Cl</sub> = <b>${feCl.toFixed(2)}%</b>. ${feCl<1?'&lt;1% → profound chloride-responsive volume depletion.':'Interpret with volume status.'}`
+                          : `Add urine &amp; serum chloride to compute FE<sub>Cl</sub> (the valid index here).`]);
+    }
+    // 2. Diuretic bypass
+    if($('dx_diuretic').checked || (isFinite(uNa)&&uNa>40&&$('dx_hypovol').checked)){
+        ovr.push(['warn','⚠️ Diuretic interference active',
+            `FE<sub>Na</sub>/FE<sub>Cl</sub> are uninterpretable while loop/thiazide blockade is active${isFinite(feNa)?` (FE<sub>Na</sub> ${feNa.toFixed(2)}%)`:''}.`,
+            isFinite(feUrea)? `Route to proximal tubule: FE<sub>Urea</sub> = <b>${feUrea.toFixed(1)}%</b>. ${feUrea<35?'&lt;35% → still prerenal despite high urine Na.':''}`
+                            : `Add urine urea &amp; BUN to compute FE<sub>Urea</sub> (unaffected by diuretics).`]);
+    }
+    // 3. CKD baseline shift
+    if(ckd && isFinite(feNa)){
+        ovr.push(['info','⚠️ Advanced CKD adaptation',
+            `Low nephron mass raises baseline fractional excretions (FE<sub>Na</sub> ${feNa.toFixed(2)}%).`,
+            `The &lt;1% prerenal threshold does NOT apply. Trend absolute changes, not isolated percentages.`]);
+    }
+    // 5. Hypokalemic NAGMA → RTA
+    if(isFinite(pK)&&pK<3.5 && isFinite(pHco3)&&pHco3<20 && isFinite(ag)&&ag<12){
+        const uag = has(uNa,uK,uCl)? uNa+uK-uCl:NaN;
+        ovr.push(['info','🔍 Hypokalemia + NAGMA — RTA workup triggered',
+            `K ${pK}, HCO₃ ${pHco3}, normal anion gap → differentiate GI loss vs RTA via urine NH₄⁺.`,
+            isFinite(uag)? `UAG = <b>${uag.toFixed(0)}</b> → ${uag<0?'negative: kidney excreting acid → extrarenal (GI) loss.':'positive: impaired acidification → Distal (Type 1) RTA.'}`
+                         : `Add urine Na, K, Cl to compute the Urine Anion Gap.`]);
+    }
+
+    const ob=$('overrides');
+    ob.innerHTML = ovr.length
+        ? ovr.map(o=>`<div class="override ${o[0]}"><h4>${o[1]}</h4><p>${o[2]}</p><p class="rec">→ ${o[3]}</p></div>`).join('')
+        : '';
+
+    renderDash(flags);
+}
+
+/* dashboard chips: only the meaningful computed results */
+function renderDash(flags){
+    const grid=$('dashGrid');
+    const items=flags.filter(f=>f&&isFinite(f.value));
+    if(!items.length){ grid.innerHTML='<div class="dash-empty">Enter values above — computed indices and clinical flags will appear here automatically.</div>'; return; }
+    // sort: bad first, then warn, then rest
+    const rank={bad:0,warn:1,info:2,good:3};
+    items.sort((a,b)=>(rank[a.cls]??9)-(rank[b.cls]??9));
+    grid.innerHTML=items.map(f=>`
+        <div class="card" style="border-top-color:var(--${clsColor(f.cls)})">
+            <h3 style="color:var(--${clsColor(f.cls)})">${f.label}</h3>
+            <div class="res"><span class="v" style="color:var(--${clsColor(f.cls)})">${f.value.toFixed(2)}</span></div>
+        </div>`).join('');
+}
+
+/* ---------- UI ---------- */
+function showTab(e,id){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    $(id).classList.add('active'); e.target.classList.add('active');
+}
+function togglePanel(h){
+    const b=$('panelBody'); const open=b.style.display!=='none';
+    b.style.display=open?'none':'block'; $('panelToggle').textContent=open?'▸':'▾';
+}
+function clearAll(){
+    document.querySelectorAll('input[type=number]').forEach(i=>i.value='');
+    document.querySelectorAll('input[type=checkbox]').forEach(i=>i.checked=false);
+    $('sex').value=''; compute();
+}
+function loadExample(){
+    const ex={wt:70,age:60,p_na:128,p_k:3.1,p_cl:92,p_hco3:30,p_bun:40,p_cr:1.1,p_glu:120,
+        p_ca:9.2,p_alb:3.2,p_po4:2.4,p_mg:1.5,p_ua:3.0,p_osm:270,p_ph:7.48,p_pco2:44,
+        u_na:55,u_k:40,u_cl:18,u_cr:90,u_bun:300,u_glu:0,u_ca:1.2,u_po4:60,u_mg:9,u_ua:50,u_osm:520};
+    for(const k in ex) if($(k)) $(k).value=ex[k];
+    $('sex').value='F'; $('dx_diuretic').checked=false; compute();
+}
+
+document.addEventListener('input',compute);
+document.addEventListener('change',compute);
+compute();
+</script>
+</body>
+</html>

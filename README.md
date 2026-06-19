@@ -1,0 +1,69 @@
+# Endo-Panini · Electrolyte & Renal Tubular Engine
+
+A deterministic, "glassbox" clinical decision-support web app for electrolyte and
+renal-tubulopathy evaluation. Enter the patient's labs **once**; the engine routes
+them through every relevant formula, flags abnormalities across all electrolyte axes
+simultaneously, and intercepts physiologically misleading values with a built-in
+**Conflict Resolution Matrix**.
+
+> Single self-contained file — no build, no dependencies. Open `index.html` in any browser.
+
+## Phase 1 — what's implemented
+
+### Global state
+One panel collects demographics (weight, age, sex), serum/blood chemistry, urine spot
+chemistry, blood gas, and clinical toggles (diuretic use, hypovolemia). Everything
+recomputes live. **Each module computes independently — missing values never block
+unrelated calculations.**
+
+### Sodium & water axis
+- Corrected sodium for hyperglycemia (Katz 1.6 / Hillier 2.4 above glucose 400)
+- Serum osmolality + osmolar gap
+- Adrogué–Madias predicted ΔNa per litre (selectable infusate; TBW-based)
+- Free water deficit (hypernatremia)
+- FE_Na, FE_Urea, FE_Uric Acid (SIADH vs renal salt wasting)
+
+### Potassium & acid-base
+- Transtubular potassium gradient (TTKG) with prerequisite checks
+- FE_K, urine K/creatinine ratio
+- Anion gap + albumin correction
+- Delta ratio, Winter's formula (mixed-disorder detection)
+- Urine anion gap, urine osmolar gap (ammonium surrogates)
+
+### Calcium & bone mineral
+- Corrected calcium for hypoalbuminemia
+- Calcium/creatinine clearance ratio (CCCR) — FHH vs primary hyperparathyroidism
+- FE_Ca, urine Ca/Cr ratio
+
+### Magnesium & phosphate
+- FE_Mg (0.7 ultrafiltrable factor)
+- FE_PO4, TRP, TmP/GFR (Walton–Bijvoet)
+
+### Tubulopathy
+- FE_Cl (chloride-responsive alkalosis)
+- eGFR (CKD-EPI 2021, race-free)
+- Bartter vs Gitelman snapshot, nephron segment map
+
+### Conflict Resolution Matrix (automated overrides)
+Background logic that flags physiological paradoxes and elevates the correct derived
+parameter to the top of the dashboard:
+
+1. **Translocational hyponatremia** — glucose-driven dilution → show corrected Na.
+2. **Bicarbonaturia override** — metabolic alkalosis inflates FE_Na → rely on FE_Cl.
+3. **Diuretic bypass** — FE_Na/FE_Cl uninterpretable → route to FE_Urea.
+4. **CKD baseline shift** — advanced CKD invalidates the <1% FE_Na threshold.
+5. **Hypokalemic NAGMA** — triggers RTA workup via urine anion gap.
+
+## Usage
+
+```
+open index.html        # macOS
+# or just double-click the file
+```
+
+Click **Load example** to populate a worked hyponatremia/alkalosis case.
+
+## Disclaimer
+
+For educational and clinical decision-support purposes only. Not a substitute for
+professional medical judgment. Always confirm against the full clinical picture.
