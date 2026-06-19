@@ -105,6 +105,7 @@
                 <div class="ig"><label>Weight (kg)</label><input type="number" id="wt" step="0.1" placeholder="70"></div>
                 <div class="ig"><label>Age (yr)</label><input type="number" id="age" step="1" placeholder="50"></div>
                 <div class="ig"><label>Sex</label><select id="sex"><option value="">—</option><option value="M">Male</option><option value="F">Female</option></select></div>
+                <div class="ig"><label>Unit system</label><select id="units" onchange="unitsChanged()"><option value="CONV">Conventional (mg/dL)</option><option value="SI">SI (mmol/L)</option></select></div>
             </div>
             <div class="toggle-row">
                 <label class="toggle"><input type="checkbox" id="dx_diuretic"> On loop/thiazide diuretic</label>
@@ -128,6 +129,7 @@
                 <div class="ig"><label>Osmolality, measured (mOsm/kg)</label><input type="number" id="p_osm" step="1" placeholder="290"></div>
                 <div class="ig"><label>Arterial pH</label><input type="number" id="p_ph" step="0.01" placeholder="7.40"></div>
                 <div class="ig"><label>pCO₂ (mmHg)</label><input type="number" id="p_pco2" step="0.1" placeholder="40"></div>
+                <div class="ig"><label>Ethanol (mg/dL)</label><input type="number" id="p_etoh" step="1" placeholder="0"></div>
             </div>
 
             <div class="group-title">Urine <span class="badge b-urine">urine (spot)</span></div>
@@ -144,12 +146,21 @@
                 <div class="ig"><label>Uric acid (mg/dL)</label><input type="number" id="u_ua" step="0.1" placeholder="40"></div>
                 <div class="ig"><label>Osmolality, measured (mOsm/kg)</label><input type="number" id="u_osm" step="1" placeholder="500"></div>
                 <div class="ig"><label>Urine pH</label><input type="number" id="u_ph" step="0.1" placeholder="5.5"></div>
+                <div class="ig"><label>Bicarbonate (mEq/L)</label><input type="number" id="u_hco3" step="0.1" placeholder="2"></div>
             </div>
 
             <div class="actions">
                 <button class="btn ghost" onclick="loadExample()">Load example</button>
                 <button class="btn ghost" onclick="clearAll()">Clear all</button>
                 <button class="btn" onclick="exportReport()">🖨 Export / print case summary</button>
+            </div>
+            <div class="group-title">Saved cases (this browser)</div>
+            <div class="actions" style="margin-top:0">
+                <input type="text" id="caseName" placeholder="Case name / MRN" style="padding:.5rem .55rem;border:1.5px solid var(--border);border-radius:7px;font-size:.9rem;flex:1;min-width:160px">
+                <button class="btn" onclick="saveCase()">💾 Save</button>
+                <select id="caseList" style="padding:.5rem .55rem;border:1.5px solid var(--border);border-radius:7px;font-size:.9rem;min-width:160px"></select>
+                <button class="btn ghost" onclick="loadCase()">Load</button>
+                <button class="btn ghost" onclick="deleteCase()">Delete</button>
             </div>
             <p class="mini">Calculations update live as you type. Any module with sufficient inputs will compute independently — missing values never block unrelated calculations.</p>
         </div>
@@ -224,6 +235,14 @@
             <div class="ref"><h4>Interpretation</h4><ul>
                 <li>&gt;11% in hyponatremia: SIADH normalises after volume correction; Renal Salt Wasting stays &gt;11%.</li></ul></div>
         </div>
+        <div class="card bad-top"><h3>Toxic-Alcohol Osmolar-Gap Estimator</h3>
+            <div class="formula">Gap = Measured Osm − [2·Na + BUN/2.8 + Glu/18 + EtOH/3.7]</div>
+            <div id="r_tox"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Gap &gt;10 (esp. &gt;25) + high anion-gap acidosis → suspect methanol / ethylene glycol.</li>
+                <li>Enter serum <b>ethanol</b> to subtract its osmolal contribution.</li>
+                <li>Estimates are upper bounds; a normal gap does not exclude late presentation (alcohol already metabolised).</li></ul></div>
+        </div>
     </div></div>
 
     <!-- POTASSIUM & ACID-BASE -->
@@ -277,6 +296,13 @@
                 <li><b>Type 1 (distal):</b> low K, urine pH &gt;5.5, positive UAG, severe acidosis, nephrocalcinosis.</li>
                 <li><b>Type 2 (proximal):</b> low K, Fanconi features, urine pH can fall &lt;5.5 once HCO₃ low; bicarbonaturia.</li>
                 <li><b>Type 4 (hypoaldo):</b> <b>high</b> K, urine pH &lt;5.5, positive UAG, mild acidosis.</li></ul></div>
+        </div>
+        <div class="card"><h3>FE<sub>HCO₃</sub> (proximal-RTA confirmation)</h3>
+            <div class="formula">FE_HCO₃ = (U_HCO₃·P_Cr)/(P_HCO₃·U_Cr) × 100</div>
+            <div id="r_fehco3"></div>
+            <div class="ref"><h4>Interpretation</h4><ul>
+                <li>Measure during HCO₃ loading / once serum HCO₃ is normalised.</li>
+                <li><b>&gt;15%</b> → proximal (Type 2) RTA; <b>&lt;5%</b> → intact proximal reabsorption (distal/Type 1).</li></ul></div>
         </div>
     </div></div>
 
@@ -413,7 +439,55 @@
 <script>
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
-function g(id){const e=$(id); if(!e) return NaN; const v=parseFloat(e.value); return e.value.trim()===''?NaN:v;}
+
+/* Unit conversion: conventional value = raw × f when SI mode is selected.
+   Formulas operate entirely in conventional units; only g() and the labels change. */
+const UCONV={
+    p_na:{n:'Sodium',c:'mEq/L',s:'mmol/L',f:1,ph:'140'},
+    p_k:{n:'Potassium',c:'mEq/L',s:'mmol/L',f:1,ph:'4.0'},
+    p_cl:{n:'Chloride',c:'mEq/L',s:'mmol/L',f:1,ph:'102'},
+    p_hco3:{n:'Bicarbonate',c:'mEq/L',s:'mmol/L',f:1,ph:'24'},
+    p_bun:{n:'BUN',c:'mg/dL',s:'mmol/L urea',f:2.8,ph:'14'},
+    p_cr:{n:'Creatinine',c:'mg/dL',s:'µmol/L',f:1/88.4,ph:'1.0'},
+    p_glu:{n:'Glucose',c:'mg/dL',s:'mmol/L',f:18.016,ph:'90'},
+    p_ca:{n:'Calcium',c:'mg/dL',s:'mmol/L',f:4.008,ph:'9.5'},
+    p_alb:{n:'Albumin',c:'g/dL',s:'g/L',f:0.1,ph:'4.0'},
+    p_po4:{n:'Phosphate',c:'mg/dL',s:'mmol/L',f:3.097,ph:'3.5'},
+    p_mg:{n:'Magnesium',c:'mg/dL',s:'mmol/L',f:2.43,ph:'2.0'},
+    p_ua:{n:'Uric acid',c:'mg/dL',s:'µmol/L',f:1/59.48,ph:'5.0'},
+    p_osm:{n:'Osmolality, measured',c:'mOsm/kg',s:'mOsm/kg',f:1,ph:'290'},
+    p_pco2:{n:'pCO₂',c:'mmHg',s:'kPa',f:7.50062,ph:'40'},
+    p_etoh:{n:'Ethanol',c:'mg/dL',s:'mmol/L',f:4.61,ph:'0'},
+    u_na:{n:'Sodium',c:'mEq/L',s:'mmol/L',f:1,ph:'40'},
+    u_k:{n:'Potassium',c:'mEq/L',s:'mmol/L',f:1,ph:'30'},
+    u_cl:{n:'Chloride',c:'mEq/L',s:'mmol/L',f:1,ph:'40'},
+    u_cr:{n:'Creatinine',c:'mg/dL',s:'mmol/L',f:11.312,ph:'100'},
+    u_bun:{n:'Urea',c:'mg/dL',s:'mmol/L',f:2.8,ph:'400'},
+    u_glu:{n:'Glucose',c:'mg/dL',s:'mmol/L',f:18.016,ph:'0'},
+    u_ca:{n:'Calcium',c:'mg/dL',s:'mmol/L',f:4.008,ph:'10'},
+    u_po4:{n:'Phosphate',c:'mg/dL',s:'mmol/L',f:3.097,ph:'50'},
+    u_mg:{n:'Magnesium',c:'mg/dL',s:'mmol/L',f:2.43,ph:'10'},
+    u_ua:{n:'Uric acid',c:'mg/dL',s:'mmol/L',f:16.81,ph:'40'},
+    u_osm:{n:'Osmolality, measured',c:'mOsm/kg',s:'mOsm/kg',f:1,ph:'500'},
+    u_hco3:{n:'Bicarbonate',c:'mEq/L',s:'mmol/L',f:1,ph:'2'},
+};
+const isSI = () => $('units') && $('units').value==='SI';
+function g(id){
+    const e=$(id); if(!e||e.value.trim()==='') return NaN;
+    let v=parseFloat(e.value); if(isNaN(v)) return NaN;
+    const u=UCONV[id]; if(u && isSI()) v*=u.f;
+    return v;
+}
+function applyUnits(){
+    const si=isSI();
+    for(const id in UCONV){
+        const e=$(id); if(!e) continue;
+        const u=UCONV[id], ig=e.closest('.ig'); const lab=ig&&ig.querySelector('label');
+        if(lab) lab.textContent=`${u.n} (${si?u.s:u.c})`;
+        if(u.ph!==undefined){ const base=parseFloat(u.ph); e.placeholder=(si&&u.f!==1&&isFinite(base))?String(+(base/u.f).toPrecision(3)):u.ph; }
+    }
+}
+function unitsChanged(){ applyUnits(); compute(); }
 const has = (...vals) => vals.every(v=>isFinite(v));
 const nz  = (...vals) => vals.every(v=>isFinite(v)&&v!==0);
 function FE(uX,pX,pCr,uCr,factor=1){ if(!nz(pX,uCr)||!has(uX,pCr)) return NaN; return (uX*pCr)/(factor*pX*uCr)*100; }
@@ -456,9 +530,9 @@ function compute(){
     // pull serum
     const pNa=g('p_na'),pK=g('p_k'),pCl=g('p_cl'),pHco3=g('p_hco3'),pBun=g('p_bun'),pCr=g('p_cr'),
           pGlu=g('p_glu'),pCa=g('p_ca'),pAlb=g('p_alb'),pPo4=g('p_po4'),pMg=g('p_mg'),pUa=g('p_ua'),
-          pOsm=g('p_osm'),pH=g('p_ph'),pCo2=g('p_pco2');
+          pOsm=g('p_osm'),pH=g('p_ph'),pCo2=g('p_pco2'),pEtoh=g('p_etoh');
     const uNa=g('u_na'),uK=g('u_k'),uCl=g('u_cl'),uCr=g('u_cr'),uBun=g('u_bun'),uGlu=g('u_glu'),
-          uCa=g('u_ca'),uPo4=g('u_po4'),uMg=g('u_mg'),uUa=g('u_ua'),uOsm=g('u_osm'),uPh=g('u_ph');
+          uCa=g('u_ca'),uPo4=g('u_po4'),uMg=g('u_mg'),uUa=g('u_ua'),uOsm=g('u_osm'),uPh=g('u_ph'),uHco3=g('u_hco3');
     const eg=eGFR(), T=tbw();
     const flags=[];   // dashboard chips
 
@@ -518,6 +592,19 @@ function compute(){
         if(v<10) return {text:'&lt;10% normal uric-acid handling.',cls:'good'};
         return {text:'&gt;11% in hyponatremia: SIADH normalises after volume repletion; Renal Salt Wasting stays elevated.',cls:'warn'};
     },'U_UA, P_UA, P_Cr, U_Cr'));
+
+    // Toxic-alcohol osmolar-gap estimator (ethanol-corrected)
+    (function(){
+        const box=$('r_tox'); if(!box) return;
+        if(!has(pNa,pOsm)){ box.innerHTML='<div class="need">Enter measured serum osmolality + Na (and BUN, glucose, ethanol) to estimate.</div>'; return; }
+        const co=2*pNa + (isFinite(pBun)?pBun/2.8:0) + (isFinite(pGlu)?pGlu/18:0) + (isFinite(pEtoh)?pEtoh/3.7:0);
+        const og=pOsm-co, cls=og>25?'bad':(og>10?'warn':'good');
+        const msg = og>10
+            ? `Osmolar gap <b>${og.toFixed(0)}</b> mOsm/kg${isFinite(pEtoh)?' (ethanol-corrected)':''}. Elevated — with a high-anion-gap acidosis, suspect toxic alcohol.<br>Upper-bound levels: methanol ≈ <b>${(og*3.2).toFixed(0)}</b> mg/dL · ethylene glycol ≈ <b>${(og*6.2).toFixed(0)}</b> mg/dL.${!isFinite(pEtoh)?'<br><i>Enter serum ethanol to subtract its contribution.</i>':''}`
+            : `Osmolar gap ${og.toFixed(0)} mOsm/kg — normal range; toxic alcohol unlikely by gap (does not exclude late presentation once metabolised).`;
+        box.innerHTML=`<div class="res"><span class="v" style="color:var(--${clsColor(cls)})">${og.toFixed(0)}</span><span class="u">mOsm/kg gap</span></div><div class="interp ${cls}">${msg}</div>`;
+        REG.push({label:'Osmolar gap (toxic alcohol)',disp:og.toFixed(0)+' mOsm/kg',text:og>10?'elevated':'normal',cls});
+    })();
 
     /* POTASSIUM & ACID-BASE */
     let ttkg=NaN;
@@ -609,6 +696,13 @@ function compute(){
         box.innerHTML=`<div class="res"><span class="v" style="color:var(--${clsColor(cls)});font-size:1.1rem">${type}</span></div><div class="interp ${cls}">${why.join('; ')}.</div>`;
         REG.push({label:'RTA classifier',disp:type,text:why.join('; '),cls});
     })();
+
+    // FE HCO3 — proximal RTA confirmation
+    out('r_fehco3','FE HCO₃', FE(uHco3,pHco3,pCr,uCr),'%',1,v=>{
+        if(v>15) return {text:'&gt;15% (during HCO₃ loading / normal serum HCO₃) → proximal (Type 2) RTA.',cls:'bad'};
+        if(v<5) return {text:'&lt;5% → intact proximal reabsorption (distal/Type 1 pattern).',cls:'good'};
+        return {text:'5–15% indeterminate — interpret with the prevailing serum HCO₃.',cls:'warn'};
+    },'U_HCO₃, P_HCO₃, P_Cr, U_Cr');
 
     /* CALCIUM */
     out('r_corrca','Corrected Ca',
@@ -812,6 +906,7 @@ function loadExample(){
     const ex={wt:70,age:60,p_na:128,p_k:3.1,p_cl:92,p_hco3:30,p_bun:40,p_cr:1.1,p_glu:120,
         p_ca:9.2,p_alb:3.2,p_po4:2.4,p_mg:1.5,p_ua:3.0,p_osm:270,p_ph:7.48,p_pco2:44,
         u_na:55,u_k:40,u_cl:18,u_cr:90,u_bun:300,u_glu:0,u_ca:1.2,u_po4:60,u_mg:9,u_ua:50,u_osm:520};
+    $('units').value='CONV'; applyUnits();
     for(const k in ex) if($(k)) $(k).value=ex[k];
     $('sex').value='F'; $('dx_diuretic').checked=false; compute();
 }
@@ -848,8 +943,25 @@ function exportReport(){
     w.document.close();
 }
 
+/* ---------- saved cases (localStorage) ---------- */
+const CKEY='endopanini_cases', SKIP=new Set(['caseName','caseList']);
+const caseInputs = () => [...document.querySelectorAll('input[id],select[id]')].filter(e=>!SKIP.has(e.id));
+function snapshot(){ const o={}; caseInputs().forEach(e=>o[e.id]= e.type==='checkbox'?e.checked:e.value); return o; }
+function restore(o){ caseInputs().forEach(e=>{ if(o[e.id]!==undefined){ if(e.type==='checkbox') e.checked=o[e.id]; else e.value=o[e.id]; } }); applyUnits(); compute(); }
+function loadCases(){ try{ return JSON.parse(localStorage.getItem(CKEY)||'{}'); }catch(e){ return {}; } }
+function refreshCaseList(){ const sel=$('caseList'), c=loadCases(); const cur=sel.value;
+    sel.innerHTML='<option value="">— saved cases —</option>'+Object.keys(c).sort().map(n=>`<option>${n}</option>`).join('');
+    if(c[cur]) sel.value=cur; }
+function saveCase(){ const n=($('caseName').value||'').trim(); if(!n){ alert('Enter a case name first.'); return; }
+    const c=loadCases(); c[n]=snapshot(); localStorage.setItem(CKEY,JSON.stringify(c)); refreshCaseList(); $('caseList').value=n; }
+function loadCase(){ const n=$('caseList').value; if(!n) return; const c=loadCases(); if(c[n]){ $('caseName').value=n; restore(c[n]); } }
+function deleteCase(){ const n=$('caseList').value; if(!n) return; if(!confirm('Delete case "'+n+'"?')) return;
+    const c=loadCases(); delete c[n]; localStorage.setItem(CKEY,JSON.stringify(c)); refreshCaseList(); }
+
 document.addEventListener('input',compute);
 document.addEventListener('change',compute);
+applyUnits();
+refreshCaseList();
 compute();
 </script>
 </body>

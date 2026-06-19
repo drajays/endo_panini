@@ -63,6 +63,26 @@ missing discriminator. Requires a normal-anion-gap acidosis to engage.
 **Export / print** opens a clean, PDF-ready report of demographics, every computed
 index with its interpretation, and all triggered conflict-matrix overrides.
 
+## Phase 3 — units, toxic alcohols, FE_HCO₃, saved cases
+
+### SI ↔ Conventional unit toggle
+A global **Unit system** selector switches every analyte between conventional
+(mg/dL) and SI (mmol/L, µmol/L). Conversion happens at the input layer — all formulas
+run in conventional units internally, so fractional excretions stay unit-independent
+and nothing else changes. Labels and placeholders update automatically.
+
+### Toxic-alcohol osmolar-gap estimator
+Ethanol-corrected serum osmolar gap with upper-bound methanol / ethylene-glycol level
+estimates, flagged against a high-anion-gap acidosis. New serum **ethanol** input.
+
+### FE_HCO₃ (proximal RTA)
+Fractional excretion of bicarbonate (>15% → Type 2/proximal, <5% → distal pattern),
+complementing the RTA classifier. New urine **bicarbonate** input.
+
+### Saved cases (localStorage)
+Save the full input state under a name/MRN, reload or delete it later — persisted in
+the browser. Snapshots capture units, toggles, and planner settings too.
+
 ### Conflict Resolution Matrix (automated overrides)
 Background logic that flags physiological paradoxes and elevates the correct derived
 parameter to the top of the dashboard:
